@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080d18">
+<title>TradeMind</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#101a2b;--panel2:#142238;--line:#24344d;--muted:#8292aa;--text:#edf4ff;--blue:#54a6ff;--green:#2bd69a;--red:#ff657a;--gold:#f2bd62}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#183052 0,transparent 50%),var(--bg);color:var(--text);font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif;padding:0 14px 28px}
+.wrap{max-width:720px;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;padding:18px 2px 14px}.brand{font-size:19px;font-weight:850;letter-spacing:.3px}.brand span{color:var(--blue)}.sub{color:var(--muted);font-size:11px;margin-top:2px}.pill{border:1px solid var(--line);border-radius:99px;padding:6px 10px;color:var(--muted);font-size:11px}.status-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--gold);margin-right:6px}.status-dot.live{background:var(--green);box-shadow:0 0 10px #2bd69a88}
+.panel{background:linear-gradient(145deg,#121e31,#0e1726);border:1px solid var(--line);border-radius:17px;padding:14px;margin-bottom:12px;box-shadow:0 10px 26px #0002}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.muted{color:var(--muted)}.tiny{font-size:11px}.pair-select{width:100%;background:#0a1322;border:1px solid #2a3b55;color:var(--text);border-radius:11px;padding:12px;font-size:15px;font-weight:700;outline:none}
+.tf-row{display:flex;gap:7px;overflow-x:auto;padding:12px 0 0}.tf{flex:1;min-width:52px;border:1px solid var(--line);border-radius:9px;background:#0c1626;color:#9eacc0;padding:8px 4px;font-weight:700}.tf.active{background:#19365a;color:#8dc5ff;border-color:#3c80c5}
+.chart-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.price{font-size:20px;font-weight:800;letter-spacing:.2px}.chart-wrap{height:245px;position:relative;background:linear-gradient(180deg,#0b1524,#0a1220);border:1px solid #1c2b40;border-radius:12px;overflow:hidden}.chart-wrap canvas{width:100%;height:100%;display:block}.empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:12px;pointer-events:none}
+.signal{display:flex;align-items:center;justify-content:space-between;gap:12px}.signal-label{font-size:11px;color:var(--muted);letter-spacing:1px;font-weight:800}.signal-value{font-size:29px;font-weight:900;letter-spacing:1px;margin-top:3px}.signal-value.buy{color:var(--green)}.signal-value.sell{color:var(--red)}.signal-value.wait{color:var(--gold)}.score{width:68px;height:68px;border:4px solid #2a3d57;border-radius:50%;display:grid;place-items:center;font-weight:850;font-size:17px;flex-shrink:0}.score small{font-size:9px;color:var(--muted);display:block;text-align:center;font-weight:600;margin-top:-17px}
+.countdown{font-size:24px;font-weight:850;font-variant-numeric:tabular-nums;color:#d7e8ff}.details{margin:10px 0 0;padding-left:18px;color:#b9c7da;font-size:12px}.details li{margin:5px 0}.reason{color:var(--muted);font-size:11px;margin-top:8px}.section-title{font-weight:800;font-size:13px}.history-item{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #1d2a3e;font-size:12px}.history-item:last-child{border:0}.buy-text{color:var(--green)}.sell-text{color:var(--red)}.wait-text{color:var(--gold)}.foot{text-align:center;color:#64758d;font-size:10px;padding:10px 8px 0}.error{color:#ff9aa7;font-size:12px;margin-top:8px;display:none}
+@media(min-width:560px){body{padding-top:8px}.chart-wrap{height:310px}.panel{padding:17px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header class="top"><div><div class="brand">TRADE<span>MIND</span></div><div class="sub">FOREX INTELLIGENCE · MINI APP</div></div><div class="pill"><i class="status-dot" id="statusDot"></i><span id="feedStatus">CONNECTING</span></div></header>
+ <section class="panel">
+  <div class="row"><label class="section-title" for="pair">MARKET</label><span class="tiny muted" id="sourceLabel">Yahoo Finance feed</span></div>
+  <select id="pair" class="pair-select" aria-label="Forex pair"><option>Loading pairs…</option></select>
+  <div class="tf-row" id="timeframes"><button class="tf active" data-tf="1m">1m</button><button class="tf" data-tf="5m">5m</button><button class="tf" data-tf="15m">15m</button><button class="tf" data-tf="30m">30m</button><button class="tf" data-tf="1h">1h</button></div>
+ </section>
+ <section class="panel">
+  <div class="chart-head"><div><div class="tiny muted">LATEST PRICE</div><div class="price" id="price">—</div></div><div style="text-align:right"><div class="tiny muted">NEXT CANDLE IN</div><div class="countdown" id="countdown">--:--</div></div></div>
+  <div class="chart-wrap"><canvas id="chart"></canvas><div class="empty" id="chartEmpty">Waiting for market data…</div></div>
+ </section>
+ <section class="panel">
+  <div class="signal"><div><div class="signal-label">CURRENT TECHNICAL SIGNAL</div><div class="signal-value wait" id="signal">WAIT</div><div class="tiny muted" id="signalMeta">Waiting for verified fresh data</div></div><div class="score" id="score">—<small>SCORE</small></div></div>
+  <div class="reason" id="reason">No signal until a fresh candle is available.</div>
+  <ul class="details" id="details"></ul>
+  <div class="error" id="error"></div>
+ </section>
+ <section class="panel"><div class="row"><div class="section-title">RECENT SIGNAL CHECKS</div><span class="tiny muted">This device</span></div><div id="history" class="muted tiny" style="padding-top:10px">No checks yet.</div></section>
+ <div class="foot">Market data is supplied by a third party, not directly by Quotex or Pocket Option. Technical scores are not guaranteed win probabilities. Always verify prices in your broker before acting.</div>
+</div>
+<script>
+(() => {
+ const tg=window.Telegram?.WebApp;
+ tg?.ready(); tg?.expand();
+ const initData=tg?.initData||"";
+ const $=id=>document.getElementById(id);
+ let pair="EUR/USD",tf="1m",lastCandles=[],lastMarket=null,history=[];
+ const secs={"1m":60,"5m":300,"15m":900,"30m":1800,"1h":3600};
+ const fmt=n=>Number(n).toFixed(n<10?5:n<100?4:2);
+ async function api(path){
+  const r=await fetch(path,{headers:{"X-Telegram-Init-Data":initData}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.detail||"Unable to load market data.");
+  return d;
+ }
+ function draw(){
+  const canvas=$("chart"),ctx=canvas.getContext("2d"),rect=canvas.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1);
+  canvas.width=Math.floor(rect.width*dpr);canvas.height=Math.floor(rect.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+  const w=rect.width,h=rect.height;ctx.clearRect(0,0,w,h);
+  if(!lastCandles.length){$("chartEmpty").style.display="grid";return}
+  $("chartEmpty").style.display="none";
+  const pad={l:8,r:58,t:12,b:18},cw=w-pad.l-pad.r,ch=h-pad.t-pad.b;
+  const vals=lastCandles.flatMap(c=>[c.high,c.low]),min=Math.min(...vals),max=Math.max(...vals),span=(max-min)||1;
+  const y=v=>pad.t+(max-v)/span*ch,step=cw/lastCandles.length,body=Math.max(2,Math.min(9,step*.58));
+  ctx.font="10px system-ui";ctx.textAlign="left";
+  for(let i=0;i<=4;i++){const yy=pad.t+ch*i/4;ctx.strokeStyle="#1b2b40";ctx.beginPath();ctx.moveTo(pad.l,yy);ctx.lineTo(w-pad.r+5,yy);ctx.stroke();const val=max-span*i/4;ctx.fillStyle="#8292aa";ctx.fillText(fmt(val),w-pad.r+8,yy+3)}
+  lastCandles.forEach((c,i)=>{const x=pad.l+step*i+step/2,up=c.close>=c.open,col=up?"#2bd69a":"#ff657a";ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y(c.high));ctx.lineTo(x,y(c.low));ctx.stroke();const top=y(Math.max(c.open,c.close)),bh=Math.max(1,Math.abs(y(c.open)-y(c.close)));ctx.fillRect(x-body/2,top,body,bh)});
+  const last=lastCandles[lastCandles.length-1],yy=y(last.close);ctx.setLineDash([4,3]);ctx.strokeStyle="#73baff";ctx.beginPath();ctx.moveTo(pad.l,yy);ctx.lineTo(w-pad.r+4,yy);ctx.stroke();ctx.setLineDash([]);
+ }
+ function setStatus(status){$("feedStatus").textContent=status;$("statusDot").className="status-dot"+(status==="LIVE"?" live":"")}
+ function renderHistory(){if(!history.length){$("history").textContent="No checks yet.";return}$("history").innerHTML=history.slice(0,8).map(x=>'<div class="history-item"><span>'+x.time+' · '+x.pair+'</span><b class="'+x.signal.toLowerCase()+'-text">'+x.signal+'</b></div>').join("")}
+ function addHistory(data){const item={time:new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),pair:data.pair,signal:data.signal};const last=history[0];if(!last||last.pair!==item.pair||last.signal!==item.signal||last.time!==item.time){history.unshift(item);history=history.slice(0,20);localStorage.setItem("tm-history",JSON.stringify(history));renderHistory()}}
+ async function loadMarket(){
+  $("error").style.display="none";
+  try{
+   const data=await api('/api/market?pair='+encodeURIComponent(pair)+'&timeframe='+tf);
+   lastMarket=data;lastCandles=data.candles||[];draw();
+   if(lastCandles.length){const c=lastCandles[lastCandles.length-1];$("price").textContent=fmt(c.close)}
+   else $("price").textContent="—";
+   setStatus(data.status||"UNAVAILABLE");$("sourceLabel").textContent=data.source||"Market feed";
+   const sig=data.signal||"WAIT";$("signal").textContent=sig;$("signal").className="signal-value "+sig.toLowerCase();
+   $("score").innerHTML=(data.score??"—")+'<small>SCORE</small>';
+   $("signalMeta").textContent=data.status==="LIVE"?"Fresh candle · "+tf:"Feed "+(data.status||"unavailable").toLowerCase();
+   $("reason").textContent=data.reason||"";
+   $("details").innerHTML=(data.details||[]).slice(0,5).map(x=>"<li>"+String(x).replace(/[<>]/g,"")+"</li>").join("");
+   if(data.status==="LIVE")addHistory(data);
+  }catch(e){setStatus("OFFLINE");$("signal").textContent="WAIT";$("signal").className="signal-value wait";$("signalMeta").textContent="Data unavailable";$("reason").textContent="Live feed could not be verified."; $("error").textContent=e.message;$("error").style.display="block"}
+ }
+ async function init(){
+  try{
+   if(!initData) throw new Error("Open this app using the TradeMind button inside Telegram.");
+   const data=await api("/api/pairs");$("pair").innerHTML=data.pairs.map(p=>'<option value="'+p+'">'+p+'</option>').join("");
+   $("pair").value=pair;
+   try{history=JSON.parse(localStorage.getItem("tm-history")||"[]")}catch{}renderHistory();
+   await loadMarket();
+  }catch(e){setStatus("AUTH REQUIRED");$("error").textContent=e.message;$("error").style.display="block";$("chartEmpty").textContent="Open Mini App from Telegram bot."}
+ }
+ $("pair").addEventListener("change",e=>{pair=e.target.value;loadMarket()});
+ $("timeframes").addEventListener("click",e=>{const b=e.target.closest("button[data-tf]");if(!b)return;tf=b.dataset.tf;document.querySelectorAll(".tf").forEach(x=>x.classList.toggle("active",x===b));loadMarket()});
+ function countdown(){const n=secs[tf],left=n-(Math.floor(Date.now()/1000)%n);$("countdown").textContent=String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0")}
+ setInterval(countdown,250);countdown();setInterval(loadMarket,15000);window.addEventListener("resize",draw);init();
+})();
+</script>
+</body></html>
